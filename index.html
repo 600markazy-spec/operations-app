@@ -3148,7 +3148,10 @@ function renderRecruits(){
   if(q.length){
     const qs=q.join(' ');
     if(/^[0-9 ]+$/.test(qs)) data=data.filter(r=>srMatch(q,[r.name,r.policeNo,r.nationalId,r.unit]));
-    else data=data.filter(r=>(' '+srNorm(r.name)+' ').indexOf(qs)>-1);
+    else{
+      const starts=data.filter(r=>(' '+srNorm(r.name)).indexOf(' '+qs)===0);
+      data=starts.length?starts:data.filter(r=>(' '+srNorm(r.name)+' ').indexOf(qs)>-1);
+    }
   }
   if(f==='ending'){const now=new Date(),limit=new Date();limit.setDate(now.getDate()+30);data=data.filter(r=>{const d=new Date(r.endDate);return d>=now&&d<=limit;});}
   if(f==='absent')data=data.filter(r=>(r.absent||0)>0);
