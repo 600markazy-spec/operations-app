@@ -762,6 +762,35 @@
         • تقدر تختار بعد المعاينة: إضافة على الموجود، أو استبدال (مسح القديم). في الاستبدال بيطلب تأكيد.
       </p>
     </div>
+    <div class="table-wrap admin-only" style="padding:24px;margin-bottom:20px;">
+      <h3 style="color:var(--gold2);margin-bottom:16px;font-size:15px;"><i class=ic-star></i> رفع صور الضباط (جماعي)</h3>
+      <div class="import-box" onclick="document.getElementById('ph-files').click()">
+        <p style="font-size:13px;color:rgba(205,214,232,0.6);">اضغط لاختيار الصور (ممكن تختار عدد كبير مرة واحدة)</p>
+        <input type="file" id="ph-files" accept="image/*" multiple style="display:none" onchange="phBulkUpload(this)">
+      </div>
+      <div id="ph-result" style="margin-top:16px;font-size:12px;line-height:1.9;"></div>
+      <p style="font-size:12px;color:rgba(205,214,232,0.5);margin-top:16px;line-height:1.8;">
+        • سمّي كل صورة باسم <b>الأقدمية</b> أو <b>الرقم القومي</b> للضابط، وبدل علامة «/» اكتب «-». مثال: <span dir="ltr">267-99.jpg</span> للأقدمية 267/99.<br>
+        • الصورة بتتصغّر تلقائياً (حد أقصى 600 بكسل) وبتتضاف على الضابط، ولو عنده صورة قديمة بتتبدّل.<br>
+        • لو في ضابطين نفس الأقدمية، الصورة بتتخطى ويظهر لك ده في الملخص.
+      </p>
+    </div>
+    <div class="table-wrap admin-only" style="padding:24px;margin-bottom:20px;">
+      <h3 style="color:var(--gold2);margin-bottom:16px;font-size:15px;"><i class=ic-award></i> استيراد الفرق التدريبية للضباط (ملف منفصل)</h3>
+      <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+        <button class="btn btn-outline" onclick="tcDownloadTemplate()"> تحميل قالب الفرق التدريبية</button>
+      </div>
+      <div class="import-box" onclick="document.getElementById('tc-file').click()">
+        <p style="font-size:13px;color:rgba(205,214,232,0.6);">اضغط لاختيار ملف إكسل الفرق (.xlsx / .xls / .csv)</p>
+        <input type="file" id="tc-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="tcLoadFile(event)">
+      </div>
+      <div id="tc-preview" style="display:none;margin-top:16px;"></div>
+      <p style="font-size:12px;color:rgba(205,214,232,0.5);margin-top:16px;line-height:1.8;">
+        • الأعمدة: الاسم، الأقدمية، الرقم القومي، اسم الفرقة. صف لكل فرقة، والضابط اللي له أكتر من فرقة يتكرر اسمه في أكتر من صف.<br>
+        • مطابقة الضابط: بالرقم القومي أولاً، وبعدين الأقدمية، وبعدين الاسم كامل.<br>
+        • الفرق بتتضاف على فرق الضابط الحالية، والفرقة اللي عنده بنفس الاسم بتتخطى، فتقدر ترفع الملف أكتر من مرة.
+      </p>
+    </div>
     <div class="table-wrap" style="padding:24px;margin-bottom:20px;">
       <h3 style="color:var(--gold2);margin-bottom:16px;font-size:15px;"><i class=ic-download></i> استيراد من JSON (النسخ الاحتياطية)</h3>
       <div style="margin-bottom:16px;">
@@ -2916,6 +2945,7 @@ function saveOfficer(){
     sickLeaves:collectSickLeaves(),
     compRests:collectCompRests(),missions:collectMissions(),reinforcements:collectReinforcements(),
     privileges:collectOfficerPrivileges(),trainings:collectOfficerTraining(),
+    photo:old.photo||'',
     createdAt:old.createdAt||new Date().toISOString()
   };
   if(editingId.officer){const i=data.findIndex(r=>r.id===editingId.officer);data[i]=rec;}
@@ -3335,6 +3365,129 @@ function searchPrivileges(){
 // ============================================================
 // PROFILE (وثيقة تعارف)
 // ============================================================
+// ===== صورة الضابط في وثيقة التعارف =====
+function pfOfficerAvatar(r){
+  var ok=typeof r.photo==='string'&&r.photo.indexOf('data:image/jpeg;base64,')===0;
+  var edit=can('officers.e');
+  var id=eid(r.id);
+  var box='width:92px;height:92px;background:var(--ink-3);color:var(--t1);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:2px solid var(--line-strong);'+((ok||edit)?'cursor:pointer;':'');
+  var inner=ok?'<img src="'+r.photo+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block">':'<i class=ic-star></i>';
+  var h='<div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0">'
+    +'<div style="'+box+'"'+(ok?' onclick="pfViewPhoto(\''+id+'\')" title="عرض الصورة"':(edit?' onclick="pfPickPhoto(\''+id+'\')" title="إضافة صورة"':''))+'>'+inner+'</div>';
+  if(edit){
+    h+='<div data-noprint style="display:flex;gap:8px;font-size:11px">'
+      +'<a href="javascript:void(0)" onclick="pfPickPhoto(\''+id+'\')" style="color:var(--accent)">'+(ok?'تغيير':'إضافة صورة')+'</a>'
+      +(ok?'<a href="javascript:void(0)" onclick="pfRemovePhoto(\''+id+'\')" style="color:var(--bad)">مسح</a>':'')
+      +'</div>';
+  }
+  return h+'</div>';
+}
+// ===== رفع صور الضباط جماعياً (بالمطابقة على اسم الملف) =====
+function phKey(v){return srNorm(v).replace(/ +/g,'-').replace(/^-+|-+$/g,'');}
+function phCompress(file,mx,q){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onerror=function(){rej(new Error('read'));};
+    fr.onload=function(){
+      var im=new Image();
+      im.onerror=function(){rej(new Error('img'));};
+      im.onload=function(){
+        var k=Math.min(1,mx/Math.max(im.width,im.height));
+        var c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+        var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+        res(c.toDataURL('image/jpeg',q));
+      };
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+async function phBulkUpload(inp){
+  var files=Array.prototype.slice.call(inp.files||[]);inp.value='';
+  var out=document.getElementById('ph-result');
+  if(!files.length)return;
+  if(!isAdminUser()){toast('الرفع الجماعي للمدير فقط','#8a3a35');return;}
+  if(!guardPerm('officers.e','التعديل'))return;
+  var data=DB.officers(),bySen={},byNid={};
+  data.forEach(function(o){
+    var a=phKey(o.seniority),b=phKey(o.nationalId);
+    if(a)(bySen[a]=bySen[a]||[]).push(o);
+    if(b)(byNid[b]=byNid[b]||[]).push(o);
+  });
+  var ok=0,nomatch=[],amb=[],bad=[],done={};
+  for(var i=0;i<files.length;i++){
+    var f=files[i];
+    out.textContent='جاري المعالجة... '+(i+1)+' / '+files.length;
+    var key=phKey(f.name.replace(/\.[^.]+$/,''));
+    var m=(bySen[key]||[]).length?bySen[key]:(byNid[key]||[]);
+    if(!m.length){nomatch.push(f.name);continue;}
+    if(m.length>1){amb.push(f.name);continue;}
+    try{
+      m[0].photo=await phCompress(f,600,0.78);
+      if(!done[m[0].id]){done[m[0].id]=1;ok++;}
+    }catch(e){bad.push(f.name);}
+  }
+  if(ok)DB.saveOfficers(data);
+  function list(t,a,c){return a.length?'<div style="color:'+c+'">'+t+' ('+a.length+'): <span dir="ltr">'+a.map(esc).join('، ')+'</span></div>':'';}
+  out.innerHTML='<div style="color:var(--ok)">تم ربط '+ok+' صورة من '+files.length+'</div>'
+    +list('لم يُعثر على ضابط مطابق',nomatch,'var(--warn)')
+    +list('أكثر من ضابط بنفس المفتاح',amb,'var(--warn)')
+    +list('تعذر قراءة الصورة',bad,'var(--bad)');
+  if(ok){renderOfficers();toast('تم حفظ '+ok+' صورة');}
+}
+
+function pfViewPhoto(id){
+  var r=DB.officers().find(function(o){return o.id===id;});
+  if(!r||typeof r.photo!=='string'||r.photo.indexOf('data:image/jpeg;base64,')!==0)return;
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:2000000000;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px;cursor:zoom-out';
+  var im=document.createElement('img');im.src=r.photo;im.alt='';
+  im.style.cssText='max-width:100%;max-height:100%;object-fit:contain;border-radius:6px';
+  var x=document.createElement('button');x.textContent='\u2715';x.setAttribute('aria-label','إغلاق');
+  x.style.cssText='position:absolute;top:14px;left:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.5);color:#fff;font-size:18px;cursor:pointer';
+  d.appendChild(im);d.appendChild(x);
+  function close(){document.removeEventListener('keydown',kd);d.remove();}
+  function kd(e){if(e.key==='Escape')close();}
+  d.onclick=close;document.addEventListener('keydown',kd);
+  document.body.appendChild(d);
+}
+function pfPickPhoto(id){
+  if(!guardPerm('officers.e','التعديل'))return;
+  var inp=document.createElement('input');
+  inp.type='file';inp.accept='image/*';
+  inp.onchange=function(){
+    var f=inp.files&&inp.files[0];if(!f)return;
+    if(!/^image\//.test(f.type)){toast('اختر ملف صورة','#8a3a35');return;}
+    var fr=new FileReader();
+    fr.onload=function(){
+      var im=new Image();
+      im.onload=function(){
+        var MX=900,k=Math.min(1,MX/Math.max(im.width,im.height));
+        var c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+        var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+        x.drawImage(im,0,0,c.width,c.height);
+        var url=c.toDataURL('image/jpeg',0.82);
+        var data=DB.officers(),r=data.find(function(o){return o.id===id;});
+        if(!r)return;
+        r.photo=url;DB.saveOfficers(data);
+        showProfile('officer',id);toast('تم حفظ الصورة');
+      };
+      im.onerror=function(){toast('تعذر قراءة الصورة','#8a3a35');};
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(f);
+  };
+  inp.click();
+}
+function pfRemovePhoto(id){
+  if(!guardPerm('officers.e','التعديل'))return;
+  if(!confirm('مسح صورة الضابط؟'))return;
+  var data=DB.officers(),r=data.find(function(o){return o.id===id;});
+  if(!r)return;
+  r.photo='';DB.saveOfficers(data);
+  showProfile('officer',id);toast('تم مسح الصورة');
+}
+
 function showProfile(type,id){
   let r;
   if(type==='officer')r=DB.officers().find(x=>x.id===id);
@@ -3344,7 +3497,7 @@ function showProfile(type,id){
 
   let html=`<div class="pf-head" style="background:var(--navy2);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:16px;">
     <div style="display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:20px;">
-      <div style="width:70px;height:70px;background:var(--ink-3);color:var(--t1);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0">${type==='officer'?'<i class=ic-star></i>':type==='soldier'?'<i class=ic-shield></i>':'<i class=ic-award></i>'}</div>
+      ${type==='officer'?pfOfficerAvatar(r):`<div style="width:70px;height:70px;background:var(--ink-3);color:var(--t1);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0">${type==='officer'?'<i class=ic-star></i>':type==='soldier'?'<i class=ic-shield></i>':'<i class=ic-award></i>'}</div>`}
       <div>
         <h2 style="font-size:20px;font-weight:600;color:var(--white)">${esc(r.name)}</h2>
         <p style="font-size:13px;color:var(--gold2);font-weight:600">${esc(r.rank||'')} ${r.unit?'— '+esc(r.unit):''}</p>
@@ -3582,7 +3735,9 @@ function showProfile(type,id){
 }
 
 function printProfile(){
-  const c=document.getElementById('profile-content').innerHTML;
+  const tmp=document.createElement('div');tmp.innerHTML=document.getElementById('profile-content').innerHTML;
+  tmp.querySelectorAll('[data-noprint]').forEach(function(e){e.remove();});
+  const c=tmp.innerHTML;
   const w=window.open('','_blank');
   w.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
@@ -3912,6 +4067,120 @@ function xlConfirm(){
   }else DB[saver]([...DB[x.type](),...add]);
   xlReset();updateHeader();updateDashboard();
   toast(replaceMode?('تم استبدال البيانات بـ '+add.length+' سجل من إكسل'):('تم استيراد '+add.length+' سجل من إكسل'));
+}
+
+// ===== استيراد الفرق التدريبية من ملف منفصل =====
+let _tcPlan=null;
+function tcReset(){_tcPlan=null;const p=document.getElementById('tc-preview');if(p){p.style.display='none';p.innerHTML='';}const f=document.getElementById('tc-file');if(f)f.value='';}
+function tcDownloadTemplate(){
+  if(typeof XLSX==='undefined'){toast('مكتبة إكسل غير محمّلة','#8a3a35');return;}
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([['الاسم','الأقدمية','الرقم القومي','اسم الفرقة']]);
+  ws['!cols']=[{wch:34},{wch:14},{wch:20},{wch:40}];ws['!rtl']=true;
+  XLSX.utils.book_append_sheet(wb,ws,'الفرق التدريبية');
+  XLSX.writeFile(wb,'قالب_الفرق_التدريبية.xlsx');
+}
+function tcLoadFile(e){
+  if(!isAdminUser()){toast('الاستيراد للمدير فقط','#8a3a35');return;}
+  const file=e.target.files[0];if(!file)return;
+  if(typeof XLSX==='undefined'){toast('مكتبة إكسل غير محمّلة','#8a3a35');return;}
+  if(_fileTooBig(file))return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array',cellDates:true});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const raw=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:'',blankrows:false});
+      if(raw.length<2){toast('الملف فاضي أو مفيهوش بيانات','#8a3a35');return;}
+      const idx={name:-1,sen:-1,nid:-1,course:-1};
+      raw[0].forEach((h,j)=>{
+        const n=xlNorm(h);
+        if(n==='الاسم'||n==='name')idx.name=j;
+        else if(n==='الاقدميه'||n==='seniority')idx.sen=j;
+        else if(n==='الرقمالقومي'||n==='nationalid')idx.nid=j;
+        else if(n==='اسمالفرقه'||n==='الفرقه'||n==='الفرق'||n==='الفرقالتدريبيه'||n==='course')idx.course=j;
+      });
+      if(idx.course<0){toast('لم يتم العثور على عمود "اسم الفرقة" - استخدم القالب','#8a3a35');return;}
+      if(idx.name<0&&idx.sen<0&&idx.nid<0){toast('لازم يكون في عمود واحد على الأقل: الاسم أو الأقدمية أو الرقم القومي','#8a3a35');return;}
+      const cell=(r,j)=>j<0?'':xlText(r[j]);
+      const officers=DB.officers();
+      const byNid={},bySen={},byName={};
+      const put=(m,k,o)=>{if(k)(m[k]=m[k]||[]).push(o);};
+      officers.forEach(o=>{put(byNid,phKey(o.nationalId),o);put(bySen,phKey(o.seniority),o);put(byName,srNorm(o.name),o);});
+      const plan={add:{},rows:0,unmatched:[],conflicts:[],ambiguous:[],newCourses:0,dupCourses:0,empty:0};
+      const seenFile={};
+      for(let i=1;i<raw.length;i++){
+        const r=raw[i];
+        const courses=xlSplitCourses(cell(r,idx.course));
+        const nm=cell(r,idx.name),sen=cell(r,idx.sen),nid=cell(r,idx.nid);
+        if(!nm&&!sen&&!nid&&!courses.length)continue;
+        plan.rows++;
+        const label='صف '+(i+1)+(nm?' - '+nm:'');
+        if(!courses.length){plan.empty++;continue;}
+        const kn=phKey(nid),ks=phKey(sen),kc=srNorm(nm);
+        const a=kn&&byNid[kn]||[],b=ks&&bySen[ks]||[],c=kc&&byName[kc]||[];
+        let off=null;
+        if(a.length>1){plan.ambiguous.push(label);continue;}
+        if(a.length===1){
+          off=a[0];
+          if(b.length===1&&b[0].id!==off.id){plan.conflicts.push(label);continue;}
+        }else if(b.length){
+          if(b.length>1){plan.ambiguous.push(label);continue;}
+          off=b[0];
+        }else if(c.length){
+          if(c.length>1){plan.ambiguous.push(label);continue;}
+          off=c[0];
+        }
+        if(!off){plan.unmatched.push(label);continue;}
+        const have=new Set((off.trainings||[]).map(t=>srNorm(t.name)));
+        const seen=seenFile[off.id]=seenFile[off.id]||new Set();
+        courses.forEach(t=>{
+          const k=srNorm(t.name);
+          if(have.has(k)||seen.has(k)){plan.dupCourses++;return;}
+          seen.add(k);
+          (plan.add[off.id]=plan.add[off.id]||{o:off,list:[]}).list.push(t.name);
+          plan.newCourses++;
+        });
+      }
+      _tcPlan=plan;tcRenderPreview();
+    }catch(err){toast('تعذّرت قراءة ملف الإكسل','#8a3a35');}
+  };
+  reader.readAsArrayBuffer(file);
+}
+function tcRenderPreview(){
+  const x=_tcPlan,p=document.getElementById('tc-preview');if(!x||!p)return;
+  const ids=Object.keys(x.add);
+  const L=(t,a,c)=>a.length?'<div style="font-size:12px;color:'+c+';margin-bottom:6px">'+t+' ('+a.length+'): '+a.slice(0,10).map(esc).join('، ')+(a.length>10?' ...':'')+'</div>':'';
+  let h='<div style="background:var(--ink-2);border:1px solid var(--border);border-radius:10px;padding:16px;">';
+  h+='<div style="font-size:13px;color:var(--gold2);font-weight:600;margin-bottom:8px;">تم قراءة '+x.rows+' صف</div>';
+  h+='<div style="font-size:13px;color:var(--ok);margin-bottom:8px;">هتتضاف '+x.newCourses+' فرقة على '+ids.length+' ضابط</div>';
+  if(x.dupCourses)h+='<div style="font-size:12px;margin-bottom:6px;opacity:.7">'+x.dupCourses+' فرقة موجودة فعلاً عند الضابط وهتتخطى</div>';
+  if(x.empty)h+='<div style="font-size:12px;margin-bottom:6px;opacity:.7">'+x.empty+' صف بدون اسم فرقة وهيتخطى</div>';
+  h+=L('لم يُعثر على ضابط مطابق',x.unmatched,'var(--warn)')+L('تعارض بين الرقم القومي والأقدمية',x.conflicts,'var(--bad)')+L('أكثر من ضابط مطابق',x.ambiguous,'var(--warn)');
+  if(ids.length){
+    h+='<div style="overflow:auto;max-height:240px;margin:12px 0;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><thead><tr><th style="padding:8px;text-align:right;border-bottom:1px solid var(--border);color:var(--gold2)">الضابط</th><th style="padding:8px;text-align:right;border-bottom:1px solid var(--border);color:var(--gold2)">الفرق الجديدة</th></tr></thead><tbody>';
+    ids.slice(0,10).forEach(id=>{const it=x.add[id];h+='<tr><td style="padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.05)">'+esc(it.o.name)+'</td><td style="padding:4px 8px;border-bottom:1px solid rgba(255,255,255,0.05)">'+it.list.map(esc).join('، ')+'</td></tr>';});
+    h+='</tbody></table></div>';
+    if(ids.length>10)h+='<div style="font-size:12px;opacity:.6;margin-bottom:8px;">عرض أول 10 ضباط فقط</div>';
+  }
+  h+='<div style="display:flex;gap:12px;margin-top:12px">'+(x.newCourses?'<button class="btn btn-gold" onclick="tcConfirm()"><i class=ic-check></i> تأكيد الاستيراد</button>':'')+'<button class="btn btn-outline" onclick="tcReset()">إلغاء</button></div></div>';
+  p.innerHTML=h;p.style.display='block';
+}
+function tcConfirm(){
+  if(!isAdminUser()){toast('الاستيراد للمدير فقط','#8a3a35');return;}
+  const x=_tcPlan;if(!x)return;
+  const data=DB.officers();let n=0,m=0;
+  Object.keys(x.add).forEach(id=>{
+    const o=data.find(r=>r.id===id);if(!o)return;
+    o.trainings=o.trainings||[];
+    const have=new Set(o.trainings.map(t=>srNorm(t.name)));
+    let any=false;
+    x.add[id].list.forEach(nm=>{const k=srNorm(nm);if(have.has(k))return;have.add(k);o.trainings.push({name:nm});n++;any=true;});
+    if(any)m++;
+  });
+  if(n)DB.saveOfficers(data);
+  tcReset();renderOfficers();
+  toast('تم إضافة '+n+' فرقة على '+m+' ضابط');
 }
 
 // ---- تنقية بيانات الاستيراد ----
